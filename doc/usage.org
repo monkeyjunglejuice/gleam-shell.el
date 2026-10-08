@@ -1,0 +1,150 @@
+#+title: gleam-shell
+
+A Comint frontend for [[https://github.com/v4rm4n/gsh][gsh]], the Gleam REPL.
+
+* Requirements and installation
+
+Use GNU Emacs 31.1 or newer, Gleam and Erlang/OTP. In your Gleam project,
+install gsh as a development dependency:
+
+#+begin_src sh
+gleam add gsh --dev
+#+end_src
+
+Keep the three =gleam-shell*.el= files and =gsh-emacs.erl= together. Add the
+checkout to your Emacs load path:
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "/path/to/gleam-shell")
+(require 'gleam-shell)
+#+end_src
+
+The implementation has been tested with Emacs 31.1, Gleam 1.18.1 and gsh
+1.4.1 on the Erlang target.
+
+* Start and evaluate
+
+Run =M-x gsh-run= from a Gleam project. The project is identified by its
+nearest =gleam.toml=. Each project has its own shell buffer and process.
+With =C-u M-x gsh-run=, choose a project directory.
+
+The project is built before the shell starts. Use =M-x gsh-send-region=
+from a source buffer to evaluate the selected code. The first region can
+be queued while the shell starts. Existing, unsubmitted shell input is
+never replaced by source input.
+
+| Key         | Action                                  |
+|-------------+-----------------------------------------|
+| =RET=       | Submit input                            |
+| =C-j=       | Insert a newline for multiline input    |
+| =TAB=       | Complete at point                       |
+| =M-p=, =M-n= | Navigate Comint input history          |
+| =C-c C-k=   | Discard input and cancel a continuation |
+| =C-c C-z=   | Stop, rebuild and restart the session   |
+| =C-c C-o=   | Delete the previous command's output    |
+
+Evaluate Gleam expressions, bindings, imports, functions and types as in
+gsh. Use its commands directly, including =:h=, =:b=, =:cc=, =:pry= and
+=:q=. Incomplete input produces a =...>= continuation prompt. Restarting
+creates a fresh runtime session.
+
+* Completion
+
+Customize =gsh-completion-backends= through =M-x customize-group RET gsh=,
+or set it directly:
+
+#+begin_src emacs-lisp
+(setq gsh-completion-backends '(gsh))       ; Native session candidates
+(setq gsh-completion-backends '(eglot))     ; Project language server
+(setq gsh-completion-backends '(gsh eglot)) ; Both, the default
+#+end_src
+
+The backends are implemented in separate files and return standard
+completion-at-point data. The combined backend deduplicates candidates
+and displays Eglot type details when available. Completion is restricted
+to live input, rather than earlier transcript text.
+
+** Native gsh
+
+Candidates come directly from the running shell: keywords, live binding
+names, imported module functions and project/dependency module paths.
+The candidate list is refreshed at every prompt without evaluating
+completion requests.
+
+** Eglot
+
+Start Eglot normally in a Gleam source buffer using =M-x eglot=. Run
+=gsh-run= or =gsh-send-region= from that buffer to select it as the shell's
+source context. To choose another context, invoke
+=M-x gsh-eglot-set-source-buffer= from the shell buffer.
+
+The source buffer supplies its existing server, imports and definitions.
+The language server receives a separate document containing that context
+and the current shell input. Runtime-only bindings are provided by the
+native backend. Completion inserts plain names; import modules explicitly
+in the REPL when needed.
+
+Gleam LSP discovers modules on disk. The backend creates a valid temporary
+=gsh_emacs_<id>.gleam= module under the project's =test/= directory and
+sends the completion document through LSP. The on-disk module contains a
+small valid stub, so builds can run while you edit shell input. The module
+is deleted when you switch context, restart or close the shell, close the
+source buffer, or encounter a protocol error.
+
+* Process configuration
+
+=gsh-gleam-program= and =gsh-erlang-program= select the executables.
+=gsh-arguments= contains arguments forwarded to gsh, including background
+application modules and its distribution flags:
+
+#+begin_src emacs-lisp
+(setq gsh-arguments '("my_app"))
+#+end_src
+
+The standard gsh =[tools.gsh]= project configuration also applies.
+
+* Implementation
+
+Stock gsh uses a raw-terminal editor. The Erlang adapter reads the abstract
+code from gsh's built BEAM file and compiles a private, in-memory
+=gsh_emacs_shell= module. It redirects terminal input, raw-mode transitions
+and screen clearing to a line transport. gsh's evaluator, state transitions
+and command handlers are used directly. Project and dependency source
+files are not patched.
+
+Input is transmitted as UTF-8/base64 frames so multiline code is submitted
+as a unit. Native completion candidates are returned through a separate
+output record. The Comint preoutput filter handles split records and ANSI
+sequences, retaining color while removing terminal controls.
+
+* Development checks
+
+Load and byte-compile the package, treating warnings as errors:
+
+#+begin_src sh
+emacs -Q --batch -L . \
+  --eval '(setq byte-compile-error-on-warn t)' \
+  -f batch-byte-compile \
+  gleam-shell.el gleam-shell-gsh.el gleam-shell-eglot.el
+#+end_src
+
+Run the focused ERT tests:
+
+#+begin_src sh
+emacs -Q --batch -L . \
+  -l test/gsh-tests.el -l test/gsh-eglot-tests.el \
+  -f ert-run-tests-batch-and-exit
+#+end_src
+
+For real gsh and Gleam LSP integration tests, set =GSH_TEST_PROJECT= to a
+disposable Gleam project containing gsh as a development dependency:
+
+#+begin_src sh
+GSH_TEST_PROJECT=/path/to/disposable/project \
+  emacs -Q --batch -L . -l test/gsh-integration-tests.el \
+  -f ert-run-tests-batch-and-exit
+#+end_src
+
+The integration tests exercise evaluation, persistent bindings, native
+completion, multiline submission, recompilation and Eglot member/import
+completion. They launch fresh processes and clean up their shell buffers.
