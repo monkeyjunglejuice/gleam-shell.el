@@ -22,10 +22,12 @@ Completion backends must be cleanly separated.
 - Use Emacs standard APIs for completion (e.g. completion-in-region)
 - Docstrings for functions and variables (1 space after full stop instead of 2 spaces).
 - Keep the  maximum line length at 80 characters, but you can deviate from the 80 characters limit for URLs.
-- Prefer a functional and declarative programming style wherever possible; e.g. use recursion instead of loops when it's safe; pure functions insteat of mutation; and use pattern-matching when available.
+- Prefer a functional and declarative programming style wherever possible; e.g. use recursion instead of loops when it's safe and conveys the intention; pure functions instead of mutation; and use pattern-matching when available.
+- Sharp-quote when referencing functions (example: #'function-name instead of 'function-name).
+- Don't write overly defensive code. Prefer explicit, local semantics over defensive generalization. Do not add fallback behavior, hidden loading, implicit coercion, auto-repair, or extra checks unless the existing contract requires them. When something fails because the caller used the wrong phase, dependency, or abstraction, fix the call site rather than broadening the helper. Preserve sharp edges when they make the API clearer.
+- Minimum required GNU Emacs version is Emacs 31.1; no backwards-compatibility constructs for Emacs version below 31.1.
 - Code must be correct, performant, general and terse. Strive for elegant simplicity.
-- Don't write overly defensive code.
-- Minimum required GNU Emacs version is Emacs 31.1
+- Make no mistakes!!!!!!!!111
 
 ## Testing Guidelines
 
