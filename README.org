@@ -1,9 +1,17 @@
 * gleam-shell
 
-Gleam-shell is a Gleam "REPL" frontend for Emacs, wrapping GSH https://github.com/v4rm4n/gsh.
+** Gleam-shell is a Gleam "REPL" frontend for Emacs
+... built on https://github.com/v4rm4n/gsh.
 
-Completion providers:
+Gleam-shell.el is Comint-based for now.
+
+Completion candidate providers:
 - GSH native tab-completion
 - Eglot (LSP based completion for Gleam projects)
 
-DISCLOSURE: This is soul-less, satanic vibe-coded stuff (for now).
+** Similar projects
+
+https://github.com/wmealing/gleam-repl (built on Term mode instead of Comint)
+
+** Disclosure
+This is soul-less vibe-coded stuff (for now).
